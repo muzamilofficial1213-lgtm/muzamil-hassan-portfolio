@@ -1,6 +1,9 @@
+
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { z } from "zod";
+
+export const runtime = "nodejs";
 
 const contactSchema = z.object({
   name: z
@@ -28,11 +31,11 @@ const contactSchema = z.object({
     .max(5000, "Message must be less than 5000 characters."),
 });
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export async function POST(request: Request) {
   try {
-    if (!process.env.RESEND_API_KEY) {
+    const apiKey = process.env.RESEND_API_KEY;
+
+    if (!apiKey) {
       console.error("RESEND_API_KEY is not configured.");
 
       return NextResponse.json(
@@ -45,7 +48,6 @@ export async function POST(request: Request) {
     }
 
     const body: unknown = await request.json();
-
     const result = contactSchema.safeParse(body);
 
     if (!result.success) {
@@ -60,6 +62,9 @@ export async function POST(request: Request) {
     }
 
     const { name, email, subject, message } = result.data;
+
+    // Initialize Resend only when an actual request arrives.
+    const resend = new Resend(apiKey);
 
     const { data, error } = await resend.emails.send({
       from: "Portfolio Contact <onboarding@resend.dev>",
